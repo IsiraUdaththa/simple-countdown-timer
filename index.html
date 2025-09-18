@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Timer App</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: Arial, sans-serif;
+        background: white;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        padding: 20px 0;
+      }
+
+      .timer-container {
+        background: #000;
+        margin: 2px 2px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+        width: calc(100%);
+      }
+
+      .timer-display {
+        font-size: 140px;
+        color: white;
+        text-align: center;
+        font-weight: 200;
+        letter-spacing: 8px;
+        margin-bottom: 20px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
+          "Helvetica Neue", Arial, sans-serif;
+      }
+
+      .progress-bar {
+        width: 100%;
+        height: 6px;
+        background: #333;
+        border-radius: 3px;
+        overflow: hidden;
+        margin: 30px 0;
+      }
+
+      .progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #00ff88, #00cc6a);
+        width: 0%;
+        transition: width 1s linear;
+        border-radius: 3px;
+      }
+
+      .controls {
+        display: flex;
+        gap: 15px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-top: 40px;
+        opacity: 1;
+        transition: opacity 0.4s ease-in-out;
+      }
+
+      .controls.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .btn {
+        padding: 15px 25px;
+        border: none;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        min-width: 120px;
+      }
+
+      .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+      }
+
+      .btn-start {
+        background: linear-gradient(45deg, #4caf50, #45a049);
+        color: white;
+      }
+
+      .btn-reset {
+        background: linear-gradient(45deg, #f44336, #d32f2f);
+        color: white;
+      }
+
+      .btn-bell {
+        background: linear-gradient(45deg, #ff9800, #f57c00);
+        color: white;
+      }
+
+      .btn-preset {
+        background: linear-gradient(45deg, #9e9e9e, #757575);
+        color: white;
+      }
+
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      .time-up {
+        animation: pulse 1s infinite;
+        color: #ff4444 !important;
+      }
+
+      @keyframes pulse {
+        0% { opacity: 1; }
+        50% { opacity: 0.5; }
+        100% { opacity: 1; }
+      }
+
+      @media (max-width: 600px) {
+        .timer-display {
+          font-size: 80px;
+          letter-spacing: 4px;
+        }
+
+        .controls {
+          gap: 10px;
+        }
+
+        .btn {
+          min-width: 100px;
+          padding: 12px 20px;
+          font-size: 14px;
+        }
+      }
+
+      /* Shortcuts overlay */
+      .shortcuts-overlay {
+        position: fixed;
+        bottom: 10px;
+        right: 10px;
+        background: rgba(0, 0, 0, 0.8);
+        color: white;
+        padding: 10px 15px;
+        border-radius: 8px;
+        font-size: 14px;
+        line-height: 1.5;
+        max-width: 240px;
+        opacity: 1;
+        transition: opacity 0.4s ease-in-out;
+        pointer-events: auto;
+      }
+
+      .shortcuts-overlay.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="timer-container">
+      <div class="timer-display" id="timerDisplay">05:00</div>
+    </div>
+
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <div class="controls" id="controls">
+      <button class="btn btn-start" id="startBtn">Start</button>
+      <button class="btn btn-reset" id="resetBtn">Reset</button>
+      <button class="btn btn-bell" id="bellBtn">Bell</button>
+      <button class="btn btn-preset" id="preset4">4 Minutes</button>
+      <button class="btn btn-preset" id="preset5">5 Minutes</button>
+      <button class="btn btn-preset" id="preset7">7 Minutes</button>
+    </div>
+
+    <!-- Overlay for shortcuts -->
+    <div class="shortcuts-overlay" id="shortcutsOverlay">
+      <b>Keyboard Shortcuts</b><br />
+      Space = Start/Pause<br />
+      R = Reset<br />
+      B = Bell<br />
+      1–9 = Preset Minutes<br />
+      + / - = Increase / Decrease 1 sec<br />
+      H = Toggle buttons & overlay
+    </div>
+
+    <script>
+      class Timer {
+        constructor() {
+          this.totalSeconds = 300;
+          this.remainingSeconds = 300;
+          this.intervalId = null;
+          this.isRunning = false;
+          this.originalTotalSeconds = 300;
+
+          this.timerDisplay = document.getElementById("timerDisplay");
+          this.progressFill = document.getElementById("progressFill");
+          this.startBtn = document.getElementById("startBtn");
+          this.resetBtn = document.getElementById("resetBtn");
+          this.bellBtn = document.getElementById("bellBtn");
+          this.controls = document.getElementById("controls");
+          this.shortcutsOverlay = document.getElementById("shortcutsOverlay");
+
+          this.bindEvents();
+          this.bindKeyboard();
+          this.updateDisplay();
+        }
+
+        bindEvents() {
+          this.startBtn.addEventListener("click", () => this.toggleTimer());
+          this.resetBtn.addEventListener("click", () => this.resetTimer());
+          this.bellBtn.addEventListener("click", () => this.playBell());
+          document.getElementById("preset4").addEventListener("click", () => this.setPreset(240));
+          document.getElementById("preset5").addEventListener("click", () => this.setPreset(300));
+          document.getElementById("preset7").addEventListener("click", () => this.setPreset(420));
+        }
+
+        bindKeyboard() {
+          document.addEventListener("keydown", (e) => {
+            if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+
+            switch (e.key.toLowerCase()) {
+              case " ": e.preventDefault(); this.toggleTimer(); break;
+              case "r": this.resetTimer(); break;
+              case "b": this.playBell(); break;
+              case "h": this.toggleUI(); break;
+              case "+": this.adjustTime(1); break;
+              case "-": this.adjustTime(-1); break;
+              default:
+                if (!isNaN(e.key) && e.key >= "1" && e.key <= "9") {
+                  this.setPreset(parseInt(e.key) * 60);
+                }
+                break;
+            }
+          });
+        }
+
+        toggleUI() {
+          this.controls.classList.toggle("hidden");
+          this.shortcutsOverlay.classList.toggle("hidden");
+        }
+
+        toggleTimer() {
+          if (this.isRunning) {
+            this.pauseTimer();
+          } else {
+            this.startTimer();
+          }
+        }
+
+        startTimer() {
+          this.isRunning = true;
+          this.startBtn.textContent = "Pause";
+          this.startBtn.style.background = "linear-gradient(45deg, #FF9800, #F57C00)";
+
+          this.intervalId = setInterval(() => {
+            this.remainingSeconds--;
+            this.updateDisplay();
+            this.updateProgress();
+
+            if (this.remainingSeconds <= 0) {
+              this.timerComplete();
+            }
+          }, 1000);
+        }
+
+        pauseTimer() {
+          this.isRunning = false;
+          this.startBtn.textContent = "Start";
+          this.startBtn.style.background = "linear-gradient(45deg, #4CAF50, #45a049)";
+          clearInterval(this.intervalId);
+        }
+
+        resetTimer() {
+          this.isRunning = false;
+          this.remainingSeconds = this.originalTotalSeconds;
+          this.startBtn.textContent = "Start";
+          this.startBtn.style.background = "linear-gradient(45deg, #4CAF50, #45a049)";
+          this.timerDisplay.classList.remove("time-up");
+          clearInterval(this.intervalId);
+          this.updateDisplay();
+          this.updateProgress();
+        }
+
+        setPreset(seconds) {
+          if (!this.isRunning) {
+            this.totalSeconds = seconds;
+            this.originalTotalSeconds = seconds;
+            this.remainingSeconds = seconds;
+            this.updateDisplay();
+            this.updateProgress();
+          }
+        }
+
+        adjustTime(seconds) {
+          this.remainingSeconds = Math.max(0, this.remainingSeconds + seconds);
+          this.originalTotalSeconds = Math.max(1, this.originalTotalSeconds + seconds);
+          this.updateDisplay();
+          this.updateProgress();
+        }
+
+        updateDisplay() {
+          const minutes = Math.floor(this.remainingSeconds / 60);
+          const seconds = this.remainingSeconds % 60;
+          this.timerDisplay.textContent =
+            `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
+        }
+
+        updateProgress() {
+          const progress =
+            ((this.originalTotalSeconds - this.remainingSeconds) / this.originalTotalSeconds) * 100;
+          this.progressFill.style.width = `${progress}%`;
+        }
+
+        timerComplete() {
+          this.isRunning = false;
+          this.startBtn.textContent = "Start";
+          this.startBtn.style.background = "linear-gradient(45deg, #4CAF50, #45a049)";
+          this.timerDisplay.classList.add("time-up");
+          clearInterval(this.intervalId);
+          this.playBell();
+        }
+
+        playBell() {
+          const audio = new Audio("bell.wav");
+          audio.play();
+        }
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        new Timer();
+      });
+    </script>
+  </body>
+</html>
